@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.3.2](https://github.com/zackwag/landbook-ha/compare/v2.3.1...v2.3.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** bump landbook-api to 0.10.2 ([#97](https://github.com/zackwag/landbook-ha/issues/97)) ([7732cb2](https://github.com/zackwag/landbook-ha/commit/7732cb2f01c28b959f37e8ec32727b257e8ba09d))
+* persist tokens refreshed during MQTT setup ([#96](https://github.com/zackwag/landbook-ha/issues/96)) ([bea1614](https://github.com/zackwag/landbook-ha/commit/bea16146a6f6d9aadad096d91e82d5a58b217d39))
+
+
+### Miscellaneous Chores
+
+* reuse token persistence helper in setup and unload ([#99](https://github.com/zackwag/landbook-ha/issues/99)) ([cd10d58](https://github.com/zackwag/landbook-ha/commit/cd10d583fe278b863b5b6f1048072c5fa341da07))
+
 ## [2.3.1](https://github.com/zackwag/landbook-ha/compare/v2.3.0...v2.3.1) (2026-11-24)
 
 
