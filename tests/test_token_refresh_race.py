@@ -551,6 +551,37 @@ class TestSetupTimeLock:
 
 
 # ---------------------------------------------------------------------------
+# Setup-time token persistence
+# ---------------------------------------------------------------------------
+
+
+class TestSetupTokenPersistence:
+    """A token rotated before the shared account is published must still persist."""
+
+    @pytest.mark.asyncio
+    async def test_persists_before_account_publish(self):
+        from custom_components.landbook import _async_persist_token_for_account
+        from custom_components.landbook.const import DOMAIN
+
+        hass = make_hass()
+        entries = [
+            make_config_entry(hass, entry_id="persist_1", uid="u1"),
+            make_config_entry(hass, entry_id="persist_2", uid="u1"),
+            make_config_entry(hass, entry_id="other", uid="u2"),
+        ]
+        for entry in entries:
+            register_entry(hass, entry)
+        hass.data[DOMAIN] = {"_accounts": {}}
+
+        await _async_persist_token_for_account(hass, "u1", "new_access", "new_refresh")
+
+        assert entries[0].data["bearer_token"] == "new_access"
+        assert entries[0].data["refresh_token"] == "new_refresh"
+        assert entries[1].data["bearer_token"] == "new_access"
+        assert entries[2].data["bearer_token"] == "old_access"
+
+
+# ---------------------------------------------------------------------------
 # MQTT watchdog vs. pending reauth
 # ---------------------------------------------------------------------------
 
