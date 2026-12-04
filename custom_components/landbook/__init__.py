@@ -158,16 +158,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         bearer_token, refresh_tok, region
                     )
                     account_tokens[uid] = {"access": bearer_token, "refresh": refresh_tok}
-                    for cfg_entry in hass.config_entries.async_entries(DOMAIN):
-                        if cfg_entry.data.get(CONF_UID) == uid:
-                            hass.config_entries.async_update_entry(
-                                cfg_entry,
-                                data={
-                                    **cfg_entry.data,
-                                    CONF_BEARER_TOKEN: bearer_token,
-                                    CONF_REFRESH_TOKEN: refresh_tok,
-                                },
-                            )
+                    await _async_persist_token_for_account(hass, uid, bearer_token, refresh_tok)
                     properties = await async_get_tsl(bearer_token, pk, region)
                 except LandbookAuthError as auth_exc:
                     if not domain_data.get(reauth_fired_key):
@@ -1205,16 +1196,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 latest_tokens = domain_data.get("_account_tokens", {}).get(uid)
                 if latest_tokens and latest_tokens.get("refresh"):
                     try:
-                        for cfg_entry in hass.config_entries.async_entries(DOMAIN):
-                            if cfg_entry.data.get(CONF_UID) == uid:
-                                hass.config_entries.async_update_entry(
-                                    cfg_entry,
-                                    data={
-                                        **cfg_entry.data,
-                                        CONF_BEARER_TOKEN: latest_tokens["access"],
-                                        CONF_REFRESH_TOKEN: latest_tokens["refresh"],
-                                    },
-                                )
+                        await _async_persist_token_for_account(
+                            hass, uid, latest_tokens["access"], latest_tokens["refresh"]
+                        )
                     except Exception as exc:  # noqa: BLE001
                         _LOGGER.warning(
                             "Landbook: could not persist latest token for %s on unload: %s",
