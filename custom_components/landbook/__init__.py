@@ -1160,14 +1160,13 @@ async def _async_persist_token_for_account(
     hass: HomeAssistant, uid: str, token: str, refresh_tok: str
 ) -> None:
     """Persist a refreshed access/refresh token pair to all config entries for this account."""
-    accounts = hass.data.get(DOMAIN, {}).get("_accounts", {})
-    for eid in list(accounts.get(uid, {}).get("entries", set())):
-        cfg_entry = hass.config_entries.async_get_entry(eid)
-        if cfg_entry:
-            hass.config_entries.async_update_entry(
-                cfg_entry,
-                data={**cfg_entry.data, CONF_BEARER_TOKEN: token, CONF_REFRESH_TOKEN: refresh_tok},
-            )
+    for cfg_entry in hass.config_entries.async_entries(DOMAIN):
+        if cfg_entry.data.get(CONF_UID) != uid:
+            continue
+        hass.config_entries.async_update_entry(
+            cfg_entry,
+            data={**cfg_entry.data, CONF_BEARER_TOKEN: token, CONF_REFRESH_TOKEN: refresh_tok},
+        )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
