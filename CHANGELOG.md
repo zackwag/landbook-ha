@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.0](https://github.com/zackwag/landbook-ha/compare/v2.4.0...v2.5.0) (2026-12-08)
+
+
+### Features
+
+* show local control status in diagnostics ([#104](https://github.com/zackwag/landbook-ha/issues/104)) ([21e55ef](https://github.com/zackwag/landbook-ha/commit/21e55ef7d8a42145c847a12fe78ee4b21cc88d62))
+
 ## [2.4.0](https://github.com/zackwag/landbook-ha/compare/v2.3.2...v2.4.0) (2026-12-08)
 
 
