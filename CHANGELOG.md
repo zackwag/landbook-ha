@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.6.0](https://github.com/zackwag/landbook-ha/compare/v2.5.0...v2.6.0) (2026-12-08)
+
+
+### Features
+
+* build sensors from read-only TSL properties ([#108](https://github.com/zackwag/landbook-ha/issues/108)) ([a83a88c](https://github.com/zackwag/landbook-ha/commit/a83a88cfac0161306ad6225469161ab27d9f6647))
+* keep the last 200 device messages for diagnostics ([#109](https://github.com/zackwag/landbook-ha/issues/109)) ([0fa4600](https://github.com/zackwag/landbook-ha/commit/0fa46007c0e8804ab868cd02bb795ab3e7a1c943))
+* raise a Repairs notice for unverified devices ([#107](https://github.com/zackwag/landbook-ha/issues/107)) ([9beec60](https://github.com/zackwag/landbook-ha/commit/9beec60b386833397a6ead11ca242599cbb1b782))
+
 ## [2.5.0](https://github.com/zackwag/landbook-ha/compare/v2.4.0...v2.5.0) (2026-12-08)
 
 
