@@ -13,6 +13,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    UnitOfElectricCurrent,
+    UnitOfElectricPotential,
     UnitOfPower,
     UnitOfTemperature,
     UnitOfTime,
@@ -29,12 +31,39 @@ from .const import (
     CONF_SIGNAL_STRENGTH,
     CONF_TEMP_UNIT,
     DOMAIN,
-    POWER_STATION_PRODUCTS,
+    SENSOR_OVERRIDES,
     TEMP_UNIT_C,
     TEMP_UNIT_F,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# TSL unit spellings that differ from Home Assistant's
+_UNIT_ALIASES = {"℉": UnitOfTemperature.FAHRENHEIT, "℃": UnitOfTemperature.CELSIUS}
+
+# Only units that pin down a device class unambiguously. Energy units are
+# left out: they'd need a total state class, and MEASUREMENT is used here.
+_UNIT_DEVICE_CLASSES = {
+    UnitOfPower.WATT: SensorDeviceClass.POWER,
+    UnitOfElectricPotential.VOLT: SensorDeviceClass.VOLTAGE,
+    UnitOfElectricCurrent.AMPERE: SensorDeviceClass.CURRENT,
+    UnitOfTime.SECONDS: SensorDeviceClass.DURATION,
+    UnitOfTime.MINUTES: SensorDeviceClass.DURATION,
+    UnitOfTime.HOURS: SensorDeviceClass.DURATION,
+    UnitOfTemperature.CELSIUS: SensorDeviceClass.TEMPERATURE,
+    UnitOfTemperature.FAHRENHEIT: SensorDeviceClass.TEMPERATURE,
+}
+
+
+def _sensor_config(prop: dict) -> dict:
+    """Name, unit and device class for a read-only TSL property."""
+    specs = prop.get("specs")
+    unit = (specs.get("unit") if isinstance(specs, dict) else None) or None
+    unit = _UNIT_ALIASES.get(unit, unit)
+    device_class = _UNIT_DEVICE_CLASSES.get(unit)
+    if unit == PERCENTAGE and "battery" in prop["code"].lower():
+        device_class = SensorDeviceClass.BATTERY
+    return {"name": prop.get("name") or prop["code"], "unit": unit, "device_class": device_class}
 
 
 async def async_setup_entry(
@@ -56,47 +85,13 @@ async def async_setup_entry(
     if signal_enabled:
         entities.append(LandbookSignalSensor(hass, entry, data))
 
-    if entry.data.get(CONF_PRODUCT_KEY) in POWER_STATION_PRODUCTS:
-        telemetry = {
-            "battery_percentage": {
-                "name": "Battery Level",
-                "unit": PERCENTAGE,
-                "device_class": SensorDeviceClass.BATTERY,
-            },
-            "total_input_power": {
-                "name": "Total Input Power",
-                "unit": UnitOfPower.WATT,
-                "device_class": SensorDeviceClass.POWER,
-            },
-            "total_output_power": {
-                "name": "Total Output Power",
-                "unit": UnitOfPower.WATT,
-                "device_class": SensorDeviceClass.POWER,
-            },
-            "ac_input": {
-                "name": "AC Input Power",
-                "unit": UnitOfPower.WATT,
-                "device_class": SensorDeviceClass.POWER,
-            },
-            "dc_input": {
-                "name": "DC Input Power",
-                "unit": UnitOfPower.WATT,
-                "device_class": SensorDeviceClass.POWER,
-            },
-            "remain_charging_time": {
-                "name": "Remaining Charging Time",
-                "unit": UnitOfTime.SECONDS,
-                "device_class": SensorDeviceClass.DURATION,
-            },
-            "remain_time": {
-                "name": "Remaining Runtime",
-                "unit": UnitOfTime.SECONDS,
-                "device_class": SensorDeviceClass.DURATION,
-            },
-        }
-        entities.extend(
-            LandbookTelemetrySensor(entry, data, code, config) for code, config in telemetry.items()
-        )
+    overrides = SENSOR_OVERRIDES.get(entry.data.get(CONF_PRODUCT_KEY), {})
+    configs = {p["code"]: _sensor_config(p) for p in data.get("sensor_props", [])}
+    for code, override in overrides.items():
+        configs[code] = {**configs.get(code, {}), **override}
+    entities.extend(
+        LandbookTelemetrySensor(entry, data, code, config) for code, config in configs.items()
+    )
 
     if entities:
         async_add_entities(entities, update_before_add=False)
@@ -241,7 +236,7 @@ class LandbookSignalSensor(SensorEntity):
 
 
 class LandbookTelemetrySensor(SensorEntity):
-    """Generic sensor for Landbook power station telemetry."""
+    """Sensor for a read-only numeric TSL property (telemetry)."""
 
     _attr_should_poll = False
     _attr_state_class = SensorStateClass.MEASUREMENT

@@ -9,11 +9,18 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 
+def tsl_model(properties: list[dict]) -> dict:
+    """A productTSL response; properties default to writable."""
+    return {"properties": [{"type": "PROPERTY", "subType": "RW", **p} for p in properties]}
+
+
 @pytest.fixture()
 def mock_landbook_api():
     """Patch landbook_api callables and return them as a namespace for easy access."""
     with (
-        patch("custom_components.landbook.async_get_tsl", new_callable=AsyncMock) as mock_tsl,
+        patch(
+            "custom_components.landbook.async_get_tsl_model", new_callable=AsyncMock
+        ) as mock_tsl_model,
         patch(
             "custom_components.landbook.async_refresh_token", new_callable=AsyncMock
         ) as mock_async_refresh,
@@ -48,22 +55,24 @@ def mock_landbook_api():
         mock_local.write = MagicMock()
         mock_local_cls.return_value = mock_local
 
-        mock_tsl.return_value = [
-            {
-                "code": "power",
-                "name": "Power",
-                "dataType": "BOOL",
-                "sort": 0,
-                "specs": [{"name": "On", "value": "true"}, {"name": "Off", "value": "false"}],
-            },
-            {
-                "code": "speed",
-                "name": "Speed",
-                "dataType": "INT",
-                "sort": 1,
-                "specs": {"min": "1", "max": "12", "step": "1"},
-            },
-        ]
+        mock_tsl_model.return_value = tsl_model(
+            [
+                {
+                    "code": "power",
+                    "name": "Power",
+                    "dataType": "BOOL",
+                    "sort": 0,
+                    "specs": [{"name": "On", "value": "true"}, {"name": "Off", "value": "false"}],
+                },
+                {
+                    "code": "speed",
+                    "name": "Speed",
+                    "dataType": "INT",
+                    "sort": 1,
+                    "specs": {"min": "1", "max": "12", "step": "1"},
+                },
+            ]
+        )
         mock_attrs.return_value = {"customizeTslInfo": [], "deviceData": {}}
 
         # Default: empty device list, so an entry with no authKey on file
@@ -72,7 +81,7 @@ def mock_landbook_api():
         mock_device_list.return_value = []
 
         yield SimpleNamespace(
-            async_get_tsl=mock_tsl,
+            async_get_tsl_model=mock_tsl_model,
             async_refresh_token=mock_async_refresh,
             refresh_token=mock_sync_refresh,
             async_get_device_attributes=mock_attrs,

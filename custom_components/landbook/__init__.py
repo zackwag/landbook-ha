@@ -26,7 +26,7 @@ from landbook_api import (
     LandbookMQTTClient,
     async_get_device_attributes,
     async_get_device_list,
-    async_get_tsl,
+    async_get_tsl_model,
     async_refresh_token,
     refresh_token,
 )
@@ -38,6 +38,7 @@ from .const import (
     CONF_BEARER_TOKEN,
     CONF_DEVICE_KEY,
     CONF_FW_VERSION,
+    CONF_LEGACY_TSL_CACHE,
     CONF_MQTT_WATCHDOG_ENABLED,
     CONF_PRODUCT_KEY,
     CONF_PRODUCT_NAME,
@@ -59,7 +60,6 @@ from .const import (
     LOCAL_RECONNECT_INITIAL,
     LOCAL_RECONNECT_MAX,
     LOCAL_RECONNECT_STALL_COOLDOWN_THRESHOLD,
-    LOCAL_TEMPERATURE_IDS,
     LOCAL_WRITE_CONFIRM_PRODUCTS,
     LOCAL_WRITE_CONFIRM_TIMEOUT,
     MESSAGE_LOG_CLOUD_TOPICS,
@@ -67,6 +67,7 @@ from .const import (
     MQTT_WATCHDOG_CHECK_INTERVAL,
     MQTT_WATCHDOG_STALE_INTERVAL,
     NEW_DEVICE_ISSUE_URL,
+    NUMERIC_DATA_TYPES,
     OSCILLATION_NAME_HINTS,
     POWER_SORT_ORDER,
     PROACTIVE_TOKEN_REFRESH_INTERVAL,
@@ -142,10 +143,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # and re-add the device to force a refresh if it ever does change.
         cached_properties = entry.data.get(CONF_TSL_CACHE)
         if cached_properties is not None:
-            properties = cached_properties
+            all_props = cached_properties
         else:
             try:
-                properties = await async_get_tsl(bearer_token, pk, region)
+                all_props = await _async_fetch_tsl_properties(bearer_token, pk, region)
             except LandbookAPIError as exc:
                 if "Token validation failed" not in str(exc):
                     raise ConfigEntryNotReady(f"Could not fetch TSL model: {exc}") from exc
@@ -167,7 +168,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     )
                     account_tokens[uid] = {"access": bearer_token, "refresh": refresh_tok}
                     await _async_persist_token_for_account(hass, uid, bearer_token, refresh_tok)
-                    properties = await async_get_tsl(bearer_token, pk, region)
+                    all_props = await _async_fetch_tsl_properties(bearer_token, pk, region)
                 except LandbookAuthError as auth_exc:
                     if not domain_data.get(reauth_fired_key):
                         domain_data[reauth_fired_key] = True
@@ -181,9 +182,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         f"Could not fetch TSL model after token refresh: {retry_exc}"
                     ) from retry_exc
 
+            entry_fields = {k: v for k, v in entry.data.items() if k != CONF_LEGACY_TSL_CACHE}
             hass.config_entries.async_update_entry(
-                entry, data={**entry.data, CONF_TSL_CACHE: properties}
+                entry, data={**entry_fields, CONF_TSL_CACHE: all_props}
             )
+
+    # Writable properties drive the fan/light/switch/select/number entities as
+    # before; read-only ones (telemetry) become sensors.
+    properties = [p for p in all_props if "W" in p.get("subType", "")]
+    readonly_props = [p for p in all_props if "W" not in p.get("subType", "")]
 
     power_prop = _find_power_prop(properties)
     speed_prop = _find_speed_prop(properties, power_prop)
@@ -193,13 +200,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     claimed = {id(p) for p in [power_prop, speed_prop, mode_prop, oscillation_prop] if p}
     light_props = _find_light_props(properties, claimed)
     claimed |= {id(p) for p in light_props}
-    temperature_prop = _find_temperature_prop(properties, claimed)
-    if temperature_prop and not temperature_prop.get("synthetic"):
+    temperature_prop = _find_temperature_prop(properties, claimed, readonly_props)
+    if temperature_prop:
         claimed.add(id(temperature_prop))
     countdown_prop = _find_countdown_prop(properties, claimed)
     if countdown_prop:
         claimed.add(id(countdown_prop))
     extra_props = [p for p in properties if id(p) not in claimed]
+    sensor_props = [
+        p
+        for p in readonly_props
+        if id(p) not in claimed and p.get("dataType") in NUMERIC_DATA_TYPES
+    ]
 
     accounts = domain_data.setdefault("_accounts", {})
 
@@ -399,15 +411,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "extra_props": extra_props,
         "light_props": light_props,
         "temperature_prop": temperature_prop,
+        "readonly_props": readonly_props,
+        "sensor_props": sensor_props,
         "state": {},
         "online": True,
         "uid": uid,
-        "all_codes": [p["code"] for p in properties],
+        "all_codes": [p["code"] for p in all_props],
         # Codes local control actually reports on (populated below when
-        # local_client is connected) — anything not in this set (e.g. a
-        # synthetic property like temperature on an untested product, see
-        # _find_temperature_prop) has no known local equivalent, so cloud
-        # MQTT's bus_ reports for it must keep flowing even while local is
+        # local_client is connected) — anything not in this set (a property
+        # with no local id) has no known local equivalent, so cloud MQTT's
+        # bus_ reports for it must keep flowing even while local is
         # otherwise authoritative. See _mqtt_callback's bus_ branch below.
         "local_codes": set(),
         "message_log": deque(maxlen=MESSAGE_LOG_SIZE),
@@ -437,9 +450,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             # has had intermittent reliability problems (#27), and blending
             # both would let a stale or delayed cloud update silently
             # overwrite a correct local one. But not every code has a local
-            # equivalent — e.g. temperature is often a synthetic property
-            # absent from the TSL model entirely (_find_temperature_prop)
-            # and only ever arrives via cloud — so only codes local control
+            # equivalent — a property with no local id, or a code the device
+            # reports that isn't in its TSL at all, only ever arrives via
+            # cloud — so only codes local control
             # actually covers (entry_data["local_codes"]) are dropped here;
             # everything else still updates from cloud same as always.
             local_codes = entry_data.get("local_codes") or set()
@@ -512,7 +525,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Same rationale as _request_all_states above — pointless and
         # failure-prone to ask cloud to read a device local control is
         # already connected to.
-        mqtt_client.send_read(device_id, pk, dk, [p["code"] for p in properties])
+        mqtt_client.send_read(device_id, pk, dk, [p["code"] for p in all_props])
 
     # Also seed initial state from REST API as a fallback — but only if
     # local control doesn't already cover every property the device has
@@ -523,9 +536,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Device info panel — stops updating in that case too; that's cosmetic
     # only (not read by any functional code path) and acceptable in
     # exchange for skipping a REST call every single restart.
-    needed_codes = {p["code"] for p in properties}
-    if temperature_prop and temperature_prop.get("synthetic"):
-        needed_codes.add("temperature")
+    needed_codes = {p["code"] for p in all_props}
     local_codes = hass.data[DOMAIN][entry.entry_id].get("local_codes") or set()
     if local_client is None or not needed_codes <= local_codes:
         try:
@@ -542,7 +553,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
             # Seed property state from customizeTslInfo list, coercing string values
             # to native types so entity handlers see the same types as MQTT bus_ messages
-            prop_types = {p["code"]: p["dataType"] for p in properties}
+            prop_types = {p["code"]: p["dataType"] for p in all_props}
             tsl_info = (attrs if isinstance(attrs, dict) else {}).get("customizeTslInfo") or attrs
             initial_state: dict = {}
             if isinstance(tsl_info, list):
@@ -758,8 +769,8 @@ def _make_local_state_handler(hass: HomeAssistant, entry_id: str, id_to_code: di
         entry_data = hass.data.get(DOMAIN, {}).get(entry_id)
         if entry_data is None:
             return
-        # Unmapped field ids are logged too: they're how a product's local
-        # ids get confirmed (see LOCAL_TEMPERATURE_IDS).
+        # Unmapped field ids are logged too: they're local fields the device
+        # sends that its TSL doesn't list.
         entry_data["message_log"].append(
             {
                 "time": dt_util.utcnow().isoformat(),
@@ -874,19 +885,15 @@ def _make_local_disconnect_handler(
 
 
 def _build_local_id_to_code(entry_data: dict, pk: str) -> dict[int, str]:
-    """Map local-protocol property ids to TSL codes for one device, including
-    the synthetic temperature id when applicable (see LOCAL_TEMPERATURE_IDS).
-    Shared by _wire_local_client and _confirm_local_data_plane, which both
-    need it to know which ids to request/expect from a local connection.
-    """
-    properties = entry_data["properties"]
-    temperature_prop = entry_data.get("temperature_prop")
+    """Map local-protocol property ids to TSL codes for one device.
 
-    id_to_code = {p["id"]: p["code"] for p in properties if "id" in p}
-    temp_id = LOCAL_TEMPERATURE_IDS.get(pk)
-    if temp_id is not None and temperature_prop and temperature_prop.get("synthetic"):
-        id_to_code[temp_id] = "temperature"
-    return id_to_code
+    A TSL property's id is its local field id, read-only ones included (on
+    p11vkW, temperature's TSL id 21 is the id it pushes locally). Shared by
+    _wire_local_client and _confirm_local_data_plane, which both need it to
+    know which ids to request/expect from a local connection.
+    """
+    properties = entry_data["properties"] + entry_data.get("readonly_props", [])
+    return {p["id"]: p["code"] for p in properties if "id" in p}
 
 
 def _wire_local_client(
@@ -1315,6 +1322,13 @@ async def _async_update_entities(
 # ---------------------------------------------------------------------------
 
 
+async def _async_fetch_tsl_properties(bearer_token: str, pk: str, region: str) -> list[dict]:
+    """Every TSL property, read-only ones included, in display order."""
+    model = await async_get_tsl_model(bearer_token, pk, region)
+    properties = [p for p in model.get("properties", []) if p.get("type") == "PROPERTY"]
+    return sorted(properties, key=lambda p: p.get("sort", 0))
+
+
 def _find_power_prop(properties: list[dict]) -> dict | None:
     for p in properties:
         if (
@@ -1392,8 +1406,15 @@ def _find_light_props(properties: list[dict], claimed_ids: set) -> list[dict]:
     ]
 
 
-def _find_temperature_prop(properties: list[dict], claimed_ids: set) -> dict | None:
-    """Find a temperature property from the TSL or return a virtual one for bus_ reports."""
+def _find_temperature_prop(
+    properties: list[dict], claimed_ids: set, readonly_props: list[dict] | None = None
+) -> dict | None:
+    """Find the property for the dedicated temperature sensor, if any.
+
+    That sensor treats raw values as °F (see CONF_TEMP_UNIT), so the only
+    read-only candidate is a `temperature` property in °F or with no unit.
+    Any other read-only temperature becomes a generic sensor in its own unit.
+    """
     for p in properties:
         if id(p) in claimed_ids:
             continue
@@ -1401,9 +1422,12 @@ def _find_temperature_prop(properties: list[dict], claimed_ids: set) -> dict | N
         code_lower = p.get("code", "").lower()
         if any(hint in name_lower or hint in code_lower for hint in TEMPERATURE_NAME_HINTS):
             return p
-    # Temperature may not be in the writable TSL but still arrive in bus_ reports
-    # Return a synthetic prop so the sensor entity knows to watch for it
-    return {"code": "temperature", "name": "Temperature", "dataType": "INT", "synthetic": True}
+    for p in readonly_props or ():
+        specs = p.get("specs")
+        unit = specs.get("unit") if isinstance(specs, dict) else None
+        if p.get("code") == "temperature" and unit in (None, "", "℉", "°F"):
+            return p
+    return None
 
 
 def _find_countdown_prop(properties: list[dict], claimed_ids: set) -> dict | None:

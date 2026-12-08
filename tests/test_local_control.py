@@ -33,7 +33,7 @@ from custom_components.landbook.const import (
     MESSAGE_LOG_SIZE,
 )
 
-from .conftest import make_config_entry, make_hass, register_entry
+from .conftest import make_config_entry, make_hass, register_entry, tsl_model
 
 
 def _account(local_devices=None, local_clients=None):
@@ -390,9 +390,18 @@ class TestSetupEntryLocalControl:
         # The shared conftest TSL fixture has no "id" field (it predates
         # local control) — real productTSL responses do, so give this
         # end-to-end test properties that actually let a local write happen.
-        api.async_get_tsl.return_value = [
-            {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0, "specs": []},
-        ]
+        api.async_get_tsl_model.return_value = tsl_model(
+            [
+                {
+                    "code": "power",
+                    "id": 1,
+                    "name": "Power",
+                    "dataType": "BOOL",
+                    "sort": 0,
+                    "specs": [],
+                },
+            ]
+        )
 
         entry = make_config_entry(hass, entry_id="e1", uid="u1")
         entry.data[CONF_AUTH_KEY] = "dGVzdGtleQ=="
@@ -444,9 +453,18 @@ class TestSetupEntryLocalControl:
                 product_key="pk1", device_key="dk1", ip="10.0.0.5", port=6607, version=1
             )
         ]
-        api.async_get_tsl.return_value = [
-            {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0, "specs": []},
-        ]
+        api.async_get_tsl_model.return_value = tsl_model(
+            [
+                {
+                    "code": "power",
+                    "id": 1,
+                    "name": "Power",
+                    "dataType": "BOOL",
+                    "sort": 0,
+                    "specs": [],
+                },
+            ]
+        )
 
         entry = make_config_entry(hass, entry_id="e1", uid="u1")
         entry.data[CONF_AUTH_KEY] = "dGVzdGtleQ=="
@@ -480,9 +498,18 @@ class TestSetupEntryLocalControl:
                 product_key="pk1", device_key="dk1", ip="10.0.0.5", port=6607, version=1
             )
         ]
-        api.async_get_tsl.return_value = [
-            {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0, "specs": []},
-        ]
+        api.async_get_tsl_model.return_value = tsl_model(
+            [
+                {
+                    "code": "power",
+                    "id": 1,
+                    "name": "Power",
+                    "dataType": "BOOL",
+                    "sort": 0,
+                    "specs": [],
+                },
+            ]
+        )
 
         entry = make_config_entry(hass, entry_id="e1", uid="u1")
         entry.data[CONF_AUTH_KEY] = "dGVzdGtleQ=="
@@ -531,9 +558,18 @@ class TestSetupEntryLocalControl:
                 product_key="pk1", device_key="dk1", ip="10.0.0.5", port=6607, version=1
             )
         ]
-        api.async_get_tsl.return_value = [
-            {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0, "specs": []},
-        ]
+        api.async_get_tsl_model.return_value = tsl_model(
+            [
+                {
+                    "code": "power",
+                    "id": 1,
+                    "name": "Power",
+                    "dataType": "BOOL",
+                    "sort": 0,
+                    "specs": [],
+                },
+            ]
+        )
 
         entry = make_config_entry(hass, entry_id="e1", uid="u1")
         entry.data[CONF_AUTH_KEY] = "dGVzdGtleQ=="
@@ -572,7 +608,7 @@ class TestSetupEntryLocalControl:
         setup must not overwrite a code local control already owns — e.g. a
         stale cloud "off" clobbering a fan that's actually on after a
         restart — but should still seed codes local control has no way to
-        report on at all, like a synthetic temperature property."""
+        report on at all, like a read-only property with no local id."""
         from custom_components.landbook import async_setup, async_setup_entry
 
         hass = make_hass()
@@ -582,12 +618,15 @@ class TestSetupEntryLocalControl:
                 product_key="pk1", device_key="dk1", ip="10.0.0.5", port=6607, version=1
             )
         ]
-        api.async_get_tsl.return_value = [
-            {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0, "specs": []},
-        ]
+        api.async_get_tsl_model.return_value = tsl_model(
+            [
+                {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0},
+                {"code": "temperature", "name": "Temp", "dataType": "INT", "subType": "R"},
+            ]
+        )
         # Cloud's cached snapshot says the fan is off (stale) and also
         # reports a temperature that local control has no way to know
-        # about (not in the TSL, so no local TTLV id for it).
+        # about (no id in the TSL, so no local field for it).
         api.async_get_device_attributes.return_value = {
             "customizeTslInfo": [
                 {"code": "power", "value": "false"},
@@ -606,15 +645,15 @@ class TestSetupEntryLocalControl:
         entry_data = hass.data[DOMAIN]["e1"]
         assert entry_data["local_client"] is api.local_client  # sanity check
         assert "power" not in entry_data["state"]  # not clobbered with stale "off"
-        assert entry_data["state"]["temperature"] == "77"  # still seeded from cloud
+        # Still seeded from cloud, coerced to its TSL type
+        assert entry_data["state"]["temperature"] == 77
 
     @pytest.mark.asyncio
     async def test_p11vkw_temperature_covered_by_confirmed_local_field_id(self, mock_landbook_api):
-        """Regression test for the real-hardware finding behind this fix:
-        on productKey p11vkW, field id 21 was confirmed (via landbook-ha#27
-        diagnostics) to push temperature locally, matching the device's own
-        display. It should be treated as local-covered like any other
-        property, rather than depending on cloud's bus_ channel."""
+        """On productKey p11vkW, temperature is a read-only TSL property with
+        id 21, and the device pushes it locally under that same field id
+        (confirmed via landbook-ha#27 and later diagnostics). It should be
+        local-covered like any other property, straight from the TSL."""
         from custom_components.landbook import async_setup, async_setup_entry
 
         hass = make_hass()
@@ -624,9 +663,27 @@ class TestSetupEntryLocalControl:
                 product_key="p11vkW", device_key="dk1", ip="10.0.0.5", port=6607, version=1
             )
         ]
-        api.async_get_tsl.return_value = [
-            {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0, "specs": []},
-        ]
+        api.async_get_tsl_model.return_value = tsl_model(
+            [
+                {
+                    "code": "power",
+                    "id": 1,
+                    "name": "Power",
+                    "dataType": "BOOL",
+                    "sort": 0,
+                    "specs": [],
+                },
+                {
+                    "code": "temperature",
+                    "id": 21,
+                    "name": "Current temperature",
+                    "dataType": "INT",
+                    "subType": "R",
+                    "sort": 6,
+                    "specs": {"unit": "℉", "min": "32", "max": "130", "step": "1"},
+                },
+            ]
+        )
 
         entry = make_config_entry(hass, entry_id="e1", uid="u1")
         entry.data[CONF_PRODUCT_KEY] = "p11vkW"
@@ -646,8 +703,8 @@ class TestSetupEntryLocalControl:
     @pytest.mark.asyncio
     async def test_rest_state_seed_skipped_when_local_covers_everything(self, mock_landbook_api):
         """Once local control covers every property a device has — power
-        plus the confirmed local temperature id on p11vkW — the REST
-        device-attributes call is pure overhead and should be skipped."""
+        plus read-only temperature on p11vkW — the REST device-attributes
+        call is pure overhead and should be skipped."""
         from custom_components.landbook import async_setup, async_setup_entry
 
         hass = make_hass()
@@ -657,9 +714,27 @@ class TestSetupEntryLocalControl:
                 product_key="p11vkW", device_key="dk1", ip="10.0.0.5", port=6607, version=1
             )
         ]
-        api.async_get_tsl.return_value = [
-            {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0, "specs": []},
-        ]
+        api.async_get_tsl_model.return_value = tsl_model(
+            [
+                {
+                    "code": "power",
+                    "id": 1,
+                    "name": "Power",
+                    "dataType": "BOOL",
+                    "sort": 0,
+                    "specs": [],
+                },
+                {
+                    "code": "temperature",
+                    "id": 21,
+                    "name": "Current temperature",
+                    "dataType": "INT",
+                    "subType": "R",
+                    "sort": 6,
+                    "specs": {"unit": "℉", "min": "32", "max": "130", "step": "1"},
+                },
+            ]
+        )
 
         entry = make_config_entry(hass, entry_id="e1", uid="u1")
         entry.data[CONF_PRODUCT_KEY] = "p11vkW"
@@ -687,10 +762,25 @@ class TestSetupEntryLocalControl:
                 product_key="p11vkW", device_key="dk1", ip="10.0.0.5", port=6607, version=1
             )
         ]
-        api.async_get_tsl.return_value = [
-            {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0, "specs": []},
-            {"code": "extra_no_id", "name": "Extra", "dataType": "BOOL", "sort": 99, "specs": []},
-        ]
+        api.async_get_tsl_model.return_value = tsl_model(
+            [
+                {
+                    "code": "power",
+                    "id": 1,
+                    "name": "Power",
+                    "dataType": "BOOL",
+                    "sort": 0,
+                    "specs": [],
+                },
+                {
+                    "code": "extra_no_id",
+                    "name": "Extra",
+                    "dataType": "BOOL",
+                    "sort": 99,
+                    "specs": [],
+                },
+            ]
+        )
 
         entry = make_config_entry(hass, entry_id="e1", uid="u1")
         entry.data[CONF_PRODUCT_KEY] = "p11vkW"
@@ -723,9 +813,18 @@ class TestMqttCallbackLocalFirst:
         ]
         # Needs an "id" so "power" ends up in entry_data["local_codes"] —
         # the default fixture TSL has no "id" field on any property.
-        api.async_get_tsl.return_value = [
-            {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL", "sort": 0, "specs": []},
-        ]
+        api.async_get_tsl_model.return_value = tsl_model(
+            [
+                {
+                    "code": "power",
+                    "id": 1,
+                    "name": "Power",
+                    "dataType": "BOOL",
+                    "sort": 0,
+                    "specs": [],
+                },
+            ]
+        )
 
         entry = make_config_entry(hass, entry_id="e1", uid="u1")
         entry.data[CONF_AUTH_KEY] = "dGVzdGtleQ=="
@@ -1009,7 +1108,6 @@ class TestWireLocalClient:
             "properties": [
                 {"code": "power", "id": 1, "name": "Power", "dataType": "BOOL"},
             ],
-            "temperature_prop": {"code": "temperature", "synthetic": True},
         }
         hass.data[DOMAIN] = {
             "e1": entry_data,

@@ -499,9 +499,9 @@ class TestSetupTimeLock:
             tsl_call_count += 1
             if token == "expired_tok":
                 raise LandbookAPIError("Token validation failed")
-            return api.async_get_tsl.return_value
+            return api.async_get_tsl_model.return_value
 
-        api.async_get_tsl.side_effect = tsl_side_effect
+        api.async_get_tsl_model.side_effect = tsl_side_effect
 
         async def refresh_side_effect(token, refresh, region):
             await asyncio.sleep(0.05)
