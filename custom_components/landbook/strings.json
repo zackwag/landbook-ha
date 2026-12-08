@@ -49,5 +49,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "unverified_device": {
+      "title": "{product_name} isn't verified yet",
+      "description": "Landbook product `{product_key}` ({product_name}) isn't on the verified list yet, so it's set up with generic entities. Some may be missing, mislabeled, or show the wrong units.\n\nTo help add proper support, select **Learn more** to open a prefilled GitHub issue. Attach this device's diagnostics file (device page → ⋮ → **Download diagnostics**) and screenshots from the Landbook app.\n\nIf you'd rather not report it, you can ignore this."
+    }
   }
 }

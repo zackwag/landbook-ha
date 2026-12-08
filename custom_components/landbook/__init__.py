@@ -6,6 +6,7 @@ import asyncio
 import logging
 import threading
 import time
+import urllib.parse
 from collections import deque
 from datetime import timedelta
 from typing import Any
@@ -14,6 +15,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 from landbook_api import (
@@ -38,6 +40,7 @@ from .const import (
     CONF_FW_VERSION,
     CONF_MQTT_WATCHDOG_ENABLED,
     CONF_PRODUCT_KEY,
+    CONF_PRODUCT_NAME,
     CONF_REFRESH_TOKEN,
     CONF_REGION,
     CONF_SIGNAL_STRENGTH,
@@ -63,6 +66,7 @@ from .const import (
     MESSAGE_LOG_SIZE,
     MQTT_WATCHDOG_CHECK_INTERVAL,
     MQTT_WATCHDOG_STALE_INTERVAL,
+    NEW_DEVICE_ISSUE_URL,
     OSCILLATION_NAME_HINTS,
     POWER_SORT_ORDER,
     PROACTIVE_TOKEN_REFRESH_INTERVAL,
@@ -571,6 +575,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Start signal strength polling if the option is enabled
     _setup_signal_polling(hass, entry, bearer_token, pk, dk, region)
 
+    _async_update_unverified_device_issue(hass, entry, pk)
     platforms = PRODUCT_PLATFORMS.get(pk, DEFAULT_PLATFORMS)
     domain_data[entry.entry_id]["platforms"] = platforms
     await hass.config_entries.async_forward_entry_setups(entry, platforms)
@@ -1186,6 +1191,52 @@ async def _async_persist_token_for_account(
             cfg_entry,
             data={**cfg_entry.data, CONF_BEARER_TOKEN: token, CONF_REFRESH_TOKEN: refresh_tok},
         )
+
+
+def _unverified_device_issue_id(pk: str) -> str:
+    return f"unverified_device_{pk}"
+
+
+def _async_update_unverified_device_issue(hass: HomeAssistant, entry: ConfigEntry, pk: str) -> None:
+    """Ask for a support report while a product isn't in PRODUCT_PLATFORMS.
+
+    One issue per product, not per entry. Deleted again once a release adds
+    the product, so it clears itself on upgrade.
+    """
+    issue_id = _unverified_device_issue_id(pk)
+    if pk in PRODUCT_PLATFORMS:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    product_name = entry.data.get(CONF_PRODUCT_NAME) or pk
+    query = urllib.parse.urlencode(
+        {
+            "template": "new_device.yml",
+            "title": f"Add support for {product_name}",
+            "product": product_name,
+            "product_key": pk,
+        }
+    )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        learn_more_url=f"{NEW_DEVICE_ISSUE_URL}?{query}",
+        translation_key="unverified_device",
+        translation_placeholders={"product_name": product_name, "product_key": pk},
+    )
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Drop the unverified-device issue once no entry for its product is left."""
+    pk = entry.data.get(CONF_PRODUCT_KEY)
+    if any(
+        other.entry_id != entry.entry_id and other.data.get(CONF_PRODUCT_KEY) == pk
+        for other in hass.config_entries.async_entries(DOMAIN)
+    ):
+        return
+    ir.async_delete_issue(hass, DOMAIN, _unverified_device_issue_id(pk))
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

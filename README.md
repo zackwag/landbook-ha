@@ -39,7 +39,7 @@ Which entities appear depends on the device type. Additional entities are create
 | OmniBreeze Tower Fan with Internal Oscillation and Wi-Fi | DC2313R |
 | IEETek Portable Power Station | SP5000 |
 
-Other Landbook devices may work but have not been verified. Unrecognized devices are still set up, with generic entities. To get yours supported properly, open a [New device support](https://github.com/zackwag/landbook-ha/issues/new?template=new_device.yml) issue and attach its diagnostics file.
+Other Landbook devices may work but have not been verified. Unrecognized devices are still set up, with generic entities, and Home Assistant shows a Repairs notice linking to a prefilled report. To get yours supported properly, open a [New device support](https://github.com/zackwag/landbook-ha/issues/new?template=new_device.yml) issue and attach its diagnostics file.
 
 ## Installation
 

@@ -27,6 +27,8 @@ def mock_landbook_api():
         patch("custom_components.landbook.LandbookMQTTClient") as mock_mqtt_cls,
         patch("custom_components.landbook.discover_devices") as mock_discover,
         patch("custom_components.landbook.LandbookLocalClient") as mock_local_cls,
+        patch("custom_components.landbook.ir.async_create_issue") as mock_create_issue,
+        patch("custom_components.landbook.ir.async_delete_issue") as mock_delete_issue,
     ):
         mock_mqtt = MagicMock()
         mock_mqtt.connect = MagicMock()
@@ -80,6 +82,8 @@ def mock_landbook_api():
             discover_devices=mock_discover,
             local_client_cls=mock_local_cls,
             local_client=mock_local,
+            create_issue=mock_create_issue,
+            delete_issue=mock_delete_issue,
         )
 
 
