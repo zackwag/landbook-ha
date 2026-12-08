@@ -75,6 +75,11 @@ POWER_STATION_PRODUCTS = frozenset({"p11tiQ"})
 MQTT_WATCHDOG_CHECK_INTERVAL = 30  # seconds between dead-link checks
 MQTT_WATCHDOG_STALE_INTERVAL = 300  # zero-inbound-MQTT time before forcing reconnect
 
+# Recent device messages kept per entry for diagnostics, so a new-device or
+# "unavailable" report shows what the device actually sends and when.
+MESSAGE_LOG_SIZE = 50
+MESSAGE_LOG_CLOUD_TOPICS = frozenset({"bus_", "onl_", "ack_"})  # never loc_/inf_
+
 # Access tokens are issued with a 2-hour TTL (JWT exp - iat). Refresh well
 # before that so the shared MQTT connection and REST calls never see an
 # expired access token under normal operation.

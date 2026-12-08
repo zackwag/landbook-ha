@@ -2,15 +2,47 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+import json
+from collections import deque
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from landbook_api import LandbookAPIError
 
 from custom_components.landbook.const import DOMAIN
 from custom_components.landbook.diagnostics import (
     REDACT,
     async_get_config_entry_diagnostics,
 )
+
+TSL_MODEL = {
+    "properties": [
+        {"code": "power", "type": "PROPERTY", "subType": "RW", "dataType": "BOOL"},
+        {"code": "remain_time", "type": "PROPERTY", "subType": "R", "dataType": "INT"},
+    ],
+    "events": [],
+    "services": [],
+}
+
+
+@pytest.fixture(autouse=True)
+def mock_api():
+    with (
+        patch(
+            "custom_components.landbook.diagnostics.async_get_tsl_model",
+            new_callable=AsyncMock,
+            return_value=TSL_MODEL,
+        ) as tsl_model,
+        patch(
+            "custom_components.landbook.diagnostics.async_get_device_attributes",
+            new_callable=AsyncMock,
+            return_value={
+                "customizeTslInfo": [{"resourceCode": "remain_time", "resourceValce": "2760"}],
+                "deviceData": {"version": "2.1.0", "ip": "192.168.1.50"},
+            },
+        ) as attrs,
+    ):
+        yield tsl_model, attrs
 
 
 @pytest.fixture()
@@ -30,6 +62,7 @@ def hass_with_entry():
         "device_name": "Living Room Fan",
         "product_name": "OmniBreeze",
         "fw_version": "2.1.0",
+        "auth_key": "secret_local_key",
     }
     entry.options = {"temperature_unit": "°F"}
 
@@ -53,6 +86,16 @@ def hass_with_entry():
                 "light_props": [{"code": "light"}],
                 "extra_props": [{"code": "sound"}],
                 "state": {"power": True, "speed": 6},
+                "message_log": deque(
+                    [
+                        {
+                            "time": "2026-12-08T12:00:00+00:00",
+                            "source": "bus_",
+                            # dk under a key redaction doesn't know, and inside a string
+                            "payload": {"sn": "dk1", "topic": "q/1/d/qdpk1dk1/bus", "kv": {}},
+                        },
+                    ]
+                ),
             },
             "_accounts": {
                 "user_123": {
@@ -95,7 +138,7 @@ async def test_non_sensitive_fields_present(hass_with_entry):
     hass, entry = hass_with_entry
     result = await async_get_config_entry_diagnostics(hass, entry)
 
-    assert result["device"]["device_id"] == "qdpk1dk1"
+    assert result["device"]["pk"] == "pk1"
     assert result["device"]["online"] is True
     assert result["device"]["fw_version"] == "2.1.0"
     assert result["tsl_props"]["power"] == "power"
@@ -107,5 +150,63 @@ async def test_non_sensitive_fields_present(hass_with_entry):
 
 @pytest.mark.asyncio
 async def test_redact_set_covers_all_secrets():
-    expected = {"bearer_token", "refresh_token", "email", "password", "uid"}
-    assert REDACT == expected
+    expected = {"bearer_token", "refresh_token", "email", "password", "uid", "auth_key"}
+    assert expected <= REDACT
+    assert {"device_key", "dk", "device_id", "deviceKey", "deviceId", "authKey"} <= REDACT
+
+
+@pytest.mark.asyncio
+async def test_no_secret_appears_anywhere(hass_with_entry):
+    hass, entry = hass_with_entry
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    dumped = json.dumps(result)
+    for secret in (
+        "secret_token",
+        "secret_refresh",
+        "user@example.com",
+        "hunter2",
+        "user_123",
+        "secret_local_key",
+        "dk1",
+        "192.168.1.50",
+    ):
+        assert secret not in dumped, secret
+    assert result["message_log"][0]["payload"]["topic"] == "q/1/d/qdpk1**REDACTED**/bus"
+
+
+@pytest.mark.asyncio
+async def test_includes_full_tsl_model_and_current_values(hass_with_entry, mock_api):
+    hass, entry = hass_with_entry
+    tsl_model, attrs = mock_api
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert result["tsl_model"] == TSL_MODEL
+    assert result["current_values"] == [{"resourceCode": "remain_time", "resourceValce": "2760"}]
+    assert len(result["message_log"]) == 1
+    tsl_model.assert_awaited_once_with("secret_token", "pk1", "us")
+    attrs.assert_awaited_once_with("secret_token", "pk1", "dk1", "us")
+
+
+@pytest.mark.asyncio
+async def test_prefers_in_memory_account_token(hass_with_entry, mock_api):
+    hass, entry = hass_with_entry
+    hass.data[DOMAIN]["_account_tokens"] = {"user_123": {"access": "fresher_token"}}
+    tsl_model, _ = mock_api
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    tsl_model.assert_awaited_once_with("fresher_token", "pk1", "us")
+    assert "fresher_token" not in json.dumps(result)
+
+
+@pytest.mark.asyncio
+async def test_api_failure_still_returns_diagnostics(hass_with_entry, mock_api):
+    hass, entry = hass_with_entry
+    tsl_model, attrs = mock_api
+    tsl_model.side_effect = LandbookAPIError("productTSL rejected: nope")
+    attrs.side_effect = LandbookAPIError("attributes rejected: nope")
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert result["tsl_model"] == {"error": "productTSL rejected: nope"}
+    assert result["current_values"] == {"error": "attributes rejected: nope"}
+    assert result["current_state"]["power"] is True

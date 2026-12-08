@@ -5,6 +5,7 @@ _make_send_command, and _make_local_state_handler in __init__.py.
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -29,6 +30,7 @@ from custom_components.landbook.const import (
     LOCAL_RECONNECT_INITIAL,
     LOCAL_RECONNECT_MAX,
     LOCAL_RECONNECT_STALL_COOLDOWN_THRESHOLD,
+    MESSAGE_LOG_SIZE,
 )
 
 from .conftest import make_config_entry, make_hass, register_entry
@@ -739,6 +741,21 @@ class TestMqttCallbackLocalFirst:
         return hass, entry_data, mqtt_callback
 
     @pytest.mark.asyncio
+    async def test_message_log_records_device_topics_only(self, mock_landbook_api):
+        _, entry_data, mqtt_callback = await self._setup_with_local(mock_landbook_api)
+
+        # Logged even when local control covers the code: the log shows what
+        # the device sent, not what was applied.
+        mqtt_callback("bus_", {"data": {"kv": {"power": True}}})
+        mqtt_callback("onl_", {"data": {"value": 1}})
+        mqtt_callback("loc_", {"lat": 1.0, "lng": 2.0})
+        mqtt_callback("inf_", {"ssid": "home"})
+
+        assert [m["source"] for m in entry_data["message_log"]] == ["bus_", "onl_"]
+        assert entry_data["message_log"][0]["payload"] == {"data": {"kv": {"power": True}}}
+        assert entry_data["message_log"].maxlen == MESSAGE_LOG_SIZE
+
+    @pytest.mark.asyncio
     async def test_cloud_bus_ignored_for_codes_local_control_covers(self, mock_landbook_api):
         hass, entry_data, mqtt_callback = await self._setup_with_local(mock_landbook_api)
         hass.loop.call_soon_threadsafe.reset_mock()
@@ -833,7 +850,7 @@ class TestRequestAllStates:
 class TestMakeLocalStateHandler:
     def test_updates_state_dict_and_schedules_event(self):
         hass = make_hass()
-        entry_data = {"state": {}}
+        entry_data = {"state": {}, "message_log": deque()}
         hass.data[DOMAIN] = {"e1": entry_data}
 
         handler = _make_local_state_handler(hass, "e1", {1: "power", 3: "speed"})
@@ -844,17 +861,18 @@ class TestMakeLocalStateHandler:
 
     def test_decodes_bytes_field_to_str(self):
         hass = make_hass()
-        entry_data = {"state": {}}
+        entry_data = {"state": {}, "message_log": deque()}
         hass.data[DOMAIN] = {"e1": entry_data}
 
         handler = _make_local_state_handler(hass, "e1", {6: "some_text_prop"})
         handler([TTLVField(6, TYPE_BYTES, b"hello")])
 
         assert entry_data["state"]["some_text_prop"] == "hello"
+        assert entry_data["message_log"][0]["fields"][0]["value"] == b"hello".hex()
 
     def test_unknown_field_id_ignored(self):
         hass = make_hass()
-        entry_data = {"state": {}}
+        entry_data = {"state": {}, "message_log": deque()}
         hass.data[DOMAIN] = {"e1": entry_data}
 
         handler = _make_local_state_handler(hass, "e1", {1: "power"})
@@ -862,6 +880,11 @@ class TestMakeLocalStateHandler:
 
         assert entry_data["state"] == {}
         hass.loop.call_soon_threadsafe.assert_not_called()
+        # Still logged for diagnostics: unmapped ids are how a product's
+        # local ids get confirmed.
+        (logged,) = entry_data["message_log"]
+        assert logged["source"] == "local"
+        assert logged["fields"] == [{"id": 99, "code": None, "value": 5}]
 
     def test_missing_entry_data_is_a_noop(self):
         hass = make_hass()
