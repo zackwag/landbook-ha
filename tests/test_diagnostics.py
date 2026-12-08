@@ -118,6 +118,7 @@ async def test_diagnostics_output_shape(hass_with_entry):
     assert "tsl_props" in result
     assert "current_state" in result
     assert "mqtt" in result
+    assert "local" in result
 
 
 @pytest.mark.asyncio
@@ -210,3 +211,26 @@ async def test_api_failure_still_returns_diagnostics(hass_with_entry, mock_api):
     assert result["tsl_model"] == {"error": "productTSL rejected: nope"}
     assert result["current_values"] == {"error": "attributes rejected: nope"}
     assert result["current_state"]["power"] is True
+
+
+@pytest.mark.asyncio
+async def test_local_status_when_disconnected(hass_with_entry):
+    hass, entry = hass_with_entry
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert result["local"] == {"connected": False, "codes": [], "stall_streak": 0}
+
+
+@pytest.mark.asyncio
+async def test_local_status_when_connected(hass_with_entry):
+    hass, entry = hass_with_entry
+    hass.data[DOMAIN]["diag_entry"].update(
+        local_client=MagicMock(), local_codes={"switch", "temperature"}, local_stall_streak=2
+    )
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert result["local"] == {
+        "connected": True,
+        "codes": ["switch", "temperature"],
+        "stall_streak": 2,
+    }

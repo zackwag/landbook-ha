@@ -127,6 +127,14 @@ async def async_get_config_entry_diagnostics(
             "connected": mqtt_client.is_connected if mqtt_client else None,
             "shared_devices": list(account.get("entries", [])),
         },
+        # While connected, local is authoritative for these codes and cloud
+        # bus_ reports for them are ignored; a growing stall streak means
+        # short-lived sessions that get local demoted to cloud.
+        "local": {
+            "connected": entry_data.get("local_client") is not None,
+            "codes": sorted(entry_data.get("local_codes") or ()),
+            "stall_streak": entry_data.get("local_stall_streak", 0),
+        },
         "tsl_model": tsl_model,
         "current_values": attributes,
         "message_log": list(entry_data.get("message_log") or []),
