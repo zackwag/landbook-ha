@@ -68,6 +68,10 @@ PRODUCT_PLATFORMS: dict[str, frozenset[str]] = {
     "p11tiQ": frozenset({"sensor"}),  # IEETek SP5000 Power Station
 }
 
+# Products not in PRODUCT_PLATFORMS raise a Repairs issue linking here, with
+# the issue form's fields prefilled.
+NEW_DEVICE_ISSUE_URL = "https://github.com/zackwag/landbook-ha/issues/new"
+
 # Power station telemetry — only create battery/power/runtime sensors for
 # products that actually report these codes.
 POWER_STATION_PRODUCTS = frozenset({"p11tiQ"})
