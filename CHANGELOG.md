@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.4.0](https://github.com/zackwag/landbook-ha/compare/v2.3.2...v2.4.0) (2026-12-08)
+
+
+### Features
+
+* make diagnostics a complete new-device report ([#101](https://github.com/zackwag/landbook-ha/issues/101)) ([83619d1](https://github.com/zackwag/landbook-ha/commit/83619d14f3c5a333def64a26ef6e54245d6f7a42))
+
+
+### Bug Fixes
+
+* **deps:** bump landbook-api to 0.11.0 ([#102](https://github.com/zackwag/landbook-ha/issues/102)) ([b63354c](https://github.com/zackwag/landbook-ha/commit/b63354c67de8a74e3cce8e7902f6d5caad8f52e0))
+
 ## [2.3.2](https://github.com/zackwag/landbook-ha/compare/v2.3.1...v2.3.2) (2026-12-04)
 
 
