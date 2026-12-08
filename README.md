@@ -106,7 +106,7 @@ After setup, click **Configure** on the integration card to change:
 
 ### Diagnostics
 
-On the device page in Home Assistant, click the three-dot menu → **Download diagnostics**. The report includes the device's full TSL model (fetched live, read-only properties included), its current values, the last 50 messages it sent (cloud `bus_`/`onl_`/`ack_` and local), detected TSL properties, current state, MQTT connection status, and firmware version. Credentials, the device key, and the local control key are redacted. Attach this when opening an issue.
+On the device page in Home Assistant, click the three-dot menu → **Download diagnostics**. The report includes the device's full TSL model (fetched live, read-only properties included), its current values, the last 50 messages it sent (cloud `bus_`/`onl_`/`ack_` and local), detected TSL properties, current state, MQTT and local control connection status, and firmware version. Credentials, the device key, and the local control key are redacted. Attach this when opening an issue.
 
 ### Debug logging
 
