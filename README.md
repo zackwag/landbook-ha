@@ -39,7 +39,7 @@ Which entities appear depends on the device type. Additional entities are create
 | OmniBreeze Tower Fan with Internal Oscillation and Wi-Fi | DC2313R |
 | IEETek Portable Power Station | SP5000 |
 
-Other Landbook devices may work but have not been verified. If yours does, please open an issue or PR to add it to this list.
+Other Landbook devices may work but have not been verified. Unrecognized devices are still set up, with generic entities. To get yours supported properly, open a [New device support](https://github.com/zackwag/landbook-ha/issues/new?template=new_device.yml) issue and attach its diagnostics file.
 
 ## Installation
 
@@ -92,7 +92,7 @@ After setup, click **Configure** on the integration card to change:
 - **State on startup** — the integration requests a full state read from the device on every connect and reconnect, so entities reflect actual device state after a restart even if the device was already on.
 - **Device availability** — all entities go unavailable if the device drops off the Landbook cloud (MQTT `onl_` event). They recover automatically when the device reconnects.
 - **Session expiry** — the access token (2-hour lifetime) is renewed automatically in the background using the account's refresh token, both proactively on a timer and whenever a reconnect or API call needs it. If the refresh token itself has expired or been revoked, Home Assistant will prompt you to re-enter your password from the integration card. No need to remove and re-add the device.
-- The integration auto-detects properties from the device's TSL model. If detection is wrong for your device, open an issue with a debug log.
+- The integration auto-detects properties from the device's TSL model. If detection is wrong for your device, open a [New device support](https://github.com/zackwag/landbook-ha/issues/new?template=new_device.yml) issue with its diagnostics file.
 - One MQTT connection is maintained per account regardless of how many devices you add. All devices on the same account share a single connection — adding a second device does not open a second connection to the broker.
 
 ### Tower Fan
@@ -106,7 +106,7 @@ After setup, click **Configure** on the integration card to change:
 
 ### Diagnostics
 
-On the device page in Home Assistant, click the three-dot menu → **Download diagnostics**. The report includes detected TSL properties, current device state, MQTT connection status, and firmware version. Credentials are automatically redacted. Attach this when opening an issue.
+On the device page in Home Assistant, click the three-dot menu → **Download diagnostics**. The report includes the device's full TSL model (fetched live, read-only properties included), its current values, the last 50 messages it sent (cloud `bus_`/`onl_`/`ack_` and local), detected TSL properties, current state, MQTT connection status, and firmware version. Credentials, the device key, and the local control key are redacted. Attach this when opening an issue.
 
 ### Debug logging
 

@@ -6,6 +6,7 @@ import asyncio
 import logging
 import threading
 import time
+from collections import deque
 from datetime import timedelta
 from typing import Any
 
@@ -14,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.util import dt as dt_util
 from landbook_api import (
     DEFAULT_REGION,
     REGIONS,
@@ -57,6 +59,8 @@ from .const import (
     LOCAL_TEMPERATURE_IDS,
     LOCAL_WRITE_CONFIRM_PRODUCTS,
     LOCAL_WRITE_CONFIRM_TIMEOUT,
+    MESSAGE_LOG_CLOUD_TOPICS,
+    MESSAGE_LOG_SIZE,
     MQTT_WATCHDOG_CHECK_INTERVAL,
     MQTT_WATCHDOG_STALE_INTERVAL,
     OSCILLATION_NAME_HINTS,
@@ -402,6 +406,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # MQTT's bus_ reports for it must keep flowing even while local is
         # otherwise authoritative. See _mqtt_callback's bus_ branch below.
         "local_codes": set(),
+        "message_log": deque(maxlen=MESSAGE_LOG_SIZE),
     }
     domain_data[entry.entry_id]["send_command"] = _make_send_command(hass, entry.entry_id)
 
@@ -416,6 +421,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         accounts = hass.data.get(DOMAIN, {}).get("_accounts", {})
         if accounts.get(uid):
             accounts[uid]["last_activity"] = time.monotonic()
+
+        if suffix in MESSAGE_LOG_CLOUD_TOPICS:
+            entry_data["message_log"].append(
+                {"time": dt_util.utcnow().isoformat(), "source": suffix, "payload": payload}
+            )
 
         if suffix == "bus_":
             # Local control is authoritative for any code it reports on
@@ -743,6 +753,24 @@ def _make_local_state_handler(hass: HomeAssistant, entry_id: str, id_to_code: di
         entry_data = hass.data.get(DOMAIN, {}).get(entry_id)
         if entry_data is None:
             return
+        # Unmapped field ids are logged too: they're how a product's local
+        # ids get confirmed (see LOCAL_TEMPERATURE_IDS).
+        entry_data["message_log"].append(
+            {
+                "time": dt_util.utcnow().isoformat(),
+                "source": "local",
+                "fields": [
+                    {
+                        "id": f.id,
+                        "code": id_to_code.get(f.id),
+                        "value": f.value.hex()
+                        if isinstance(f.value, (bytes, bytearray))
+                        else f.value,
+                    }
+                    for f in fields
+                ],
+            }
+        )
         changed: set[str] = set()
         for f in fields:
             code = id_to_code.get(f.id)

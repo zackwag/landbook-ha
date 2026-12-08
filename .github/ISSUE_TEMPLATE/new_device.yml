@@ -1,0 +1,51 @@
+name: New device support
+description: Help add or fix support for a Landbook device that isn't fully supported yet.
+title: "Add support for <brand> <model>"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping add your device! Add it to Home Assistant through the Landbook integration as usual first. Unrecognized devices still get set up, just with generic entities.
+
+        The diagnostics file is the most useful thing you can attach. It includes the device's full property model, its current values and its recent messages. Tokens, your email, the device key and the local control key are redacted.
+  - type: input
+    id: product
+    attributes:
+      label: Brand and model
+      description: As printed on the device or shown in the Landbook app.
+      placeholder: ECO-WORTHY PPS2400-3Plus
+    validations:
+      required: true
+  - type: input
+    id: product_key
+    attributes:
+      label: Product key
+      description: The `pk` value in the diagnostics file (for example `p11uvc`).
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: |
+        In Home Assistant, go to Settings → Devices & services → Landbook, open the device, then choose ⋮ → Download diagnostics. Use the device for a few minutes first (change a setting or two in the app) so the message log has something in it, then drag the file here.
+    validations:
+      required: true
+  - type: textarea
+    id: app_screenshots
+    attributes:
+      label: Landbook app screenshots
+      description: Screenshots of the device's screens in the Landbook app, taken around the same time as the diagnostics. They let us match each property to what it means and check units (for example, whether a runtime is in minutes or hours).
+    validations:
+      required: true
+  - type: textarea
+    id: whats_wrong
+    attributes:
+      label: What's missing or wrong
+      description: Entities that are missing, mislabeled, show wrong values or units, control the wrong thing, or go unavailable.
+      placeholder: |
+        - The fan on/off entity actually toggles DC output
+        - Remaining runtime shows 46 min, but the app says 46 h
+    validations:
+      required: true
