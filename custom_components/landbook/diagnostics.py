@@ -121,6 +121,7 @@ async def async_get_config_entry_diagnostics(
             "temperature": _prop_code(entry_data.get("temperature_prop")),
             "lights": [p["code"] for p in (entry_data.get("light_props") or [])],
             "extra": [p["code"] for p in (entry_data.get("extra_props") or [])],
+            "sensors": [p["code"] for p in (entry_data.get("sensor_props") or [])],
         },
         "current_state": dict(entry_data.get("state", {})),
         "mqtt": {

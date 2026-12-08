@@ -215,11 +215,22 @@ class TestFindTemperatureProp:
         result = _find_temperature_prop(ALL_PROPS, claimed)
         assert result is TEMPERATURE
 
-    def test_returns_synthetic_when_missing(self):
-        result = _find_temperature_prop([POWER, SPEED], {id(POWER), id(SPEED)})
-        assert result is not None
-        assert result["synthetic"] is True
-        assert result["code"] == "temperature"
+    def test_returns_none_when_missing(self):
+        assert _find_temperature_prop([POWER, SPEED], {id(POWER), id(SPEED)}) is None
+
+    def test_finds_readonly_temperature_in_fahrenheit(self):
+        temp = {"code": "temperature", "dataType": "INT", "specs": {"unit": "℉"}}
+        assert _find_temperature_prop([POWER], {id(POWER)}, [temp]) is temp
+
+    def test_ignores_readonly_temperature_in_celsius(self):
+        """The dedicated sensor treats raw values as °F; a °C one is left to
+        become a generic sensor in its own unit."""
+        temp = {"code": "temperature", "dataType": "INT", "specs": {"unit": "℃"}}
+        assert _find_temperature_prop([POWER], {id(POWER)}, [temp]) is None
+
+    def test_ignores_other_readonly_temperatures(self):
+        temp = {"code": "battery_temp", "dataType": "INT", "specs": {"unit": "℉"}}
+        assert _find_temperature_prop([POWER], {id(POWER)}, [temp]) is None
 
     def test_matches_temp_hint(self):
         prop = _make_prop("env_temp", "Temp", "INT")

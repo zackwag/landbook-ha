@@ -19,11 +19,15 @@ CONF_PRODUCT_NAME = "product_name"
 # present on entries created after that support landed — older entries fall
 # back to cloud MQTT if local control is enabled without one on file.
 CONF_AUTH_KEY = "auth_key"
-# Cached TSL property model (see async_get_tsl) — fetched once and reused
-# across restarts instead of an unconditional REST call every setup. TSL
-# rarely changes; remove and re-add the device to force a refresh if it
-# ever does, same as CONF_AUTH_KEY's existing precedent.
-CONF_TSL_CACHE = "tsl_cache"
+# Cached TSL properties (see _async_fetch_tsl_properties), read-only ones
+# included — fetched once and reused across restarts instead of an
+# unconditional REST call every setup. TSL rarely changes; remove and
+# re-add the device to force a refresh if it ever does, same as
+# CONF_AUTH_KEY's existing precedent.
+CONF_TSL_CACHE = "tsl_properties"
+# Older cache of writable properties only. Ignored, so existing entries
+# re-fetch once to pick up read-only properties, then dropped.
+CONF_LEGACY_TSL_CACHE = "tsl_cache"
 CONF_FW_VERSION = "fw_version"
 CONF_TEMP_UNIT = "temperature_unit"
 TEMP_UNIT_F = "°F"
@@ -72,9 +76,26 @@ PRODUCT_PLATFORMS: dict[str, frozenset[str]] = {
 # the issue form's fields prefilled.
 NEW_DEVICE_ISSUE_URL = "https://github.com/zackwag/landbook-ha/issues/new"
 
-# Power station telemetry — only create battery/power/runtime sensors for
-# products that actually report these codes.
-POWER_STATION_PRODUCTS = frozenset({"p11tiQ"})
+# Read-only numeric TSL properties become sensors, named and united from the
+# TSL itself. Per-product overrides win over the TSL, and codes listed here
+# get a sensor even if the TSL doesn't list them. Each entry needs "name",
+# "unit" and "device_class".
+SENSOR_OVERRIDES: dict[str, dict[str, dict]] = {
+    # IEETek SP5000: hand-mapped in #92, before sensors came from the TSL.
+    "p11tiQ": {
+        "battery_percentage": {"name": "Battery Level", "unit": "%", "device_class": "battery"},
+        "total_input_power": {"name": "Total Input Power", "unit": "W", "device_class": "power"},
+        "total_output_power": {"name": "Total Output Power", "unit": "W", "device_class": "power"},
+        "ac_input": {"name": "AC Input Power", "unit": "W", "device_class": "power"},
+        "dc_input": {"name": "DC Input Power", "unit": "W", "device_class": "power"},
+        "remain_charging_time": {
+            "name": "Remaining Charging Time",
+            "unit": "s",
+            "device_class": "duration",
+        },
+        "remain_time": {"name": "Remaining Runtime", "unit": "s", "device_class": "duration"},
+    },
+}
 
 MQTT_WATCHDOG_CHECK_INTERVAL = 30  # seconds between dead-link checks
 MQTT_WATCHDOG_STALE_INTERVAL = 300  # zero-inbound-MQTT time before forcing reconnect
@@ -130,13 +151,5 @@ SWITCH_ICON_MAP = {
 # Temperature property detection
 TEMPERATURE_NAME_HINTS = ("temperature", "temp")
 
-# Temperature isn't part of any known TSL model (see
-# __init__._find_temperature_prop's synthetic fallback), so there's no
-# generic way to know its local-LAN TTLV field id — it has to be confirmed
-# per product by observing real device traffic. Confirmed via
-# landbook-ha#27 diagnostics: field id 21 on productKey p11vkW (OmniBreeze
-# DC2313R) reported a TYPE_NUMBER value matching the device's display
-# exactly. Deliberately scoped by product key rather than assumed
-# universal — an untested product's id 21 could mean something else
-# entirely.
-LOCAL_TEMPERATURE_IDS = {"p11vkW": 21}
+# Read-only TSL properties of these types become sensors
+NUMERIC_DATA_TYPES = frozenset({"INT", "FLOAT", "DOUBLE"})

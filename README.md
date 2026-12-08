@@ -7,7 +7,7 @@ A HACS custom integration for Landbook smart home devices, reverse-engineered fr
 
 ## Entities
 
-Which entities appear depends on the device type. Additional entities are created automatically for any other writable properties discovered in the device's TSL model.
+Which entities appear depends on the device type. Additional entities are created automatically from the device's TSL model: controls for its other writable properties, and a sensor for each read-only numeric property, using the unit the TSL reports.
 
 ### Tower Fan (OmniBreeze DC2313R)
 

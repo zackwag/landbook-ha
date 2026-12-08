@@ -279,6 +279,84 @@ class TestTelemetrySensor:
         }
 
     @pytest.mark.asyncio
+    async def test_setup_builds_sensors_from_readonly_tsl_properties(self):
+        hass = MagicMock()
+        data = _make_data()
+
+        def prop(code, unit, name=None):
+            return {"code": code, "name": name or code, "dataType": "INT", "specs": {"unit": unit}}
+
+        data["sensor_props"] = [
+            prop("battery_level", "%", "Battery"),
+            prop("humidity", "%"),
+            prop("output_power", "W"),
+            prop("remain_time", "min", "Remaining Time"),
+            prop("battery_temp", "℃"),
+            prop("energy", "kWh"),
+            prop("cycles", ""),
+        ]
+        hass.data = {"landbook": {"test_entry": data}}
+        add_entities = MagicMock()
+
+        await async_setup_sensor_entry(hass, _make_entry(), add_entities)
+
+        sensors = {
+            e._code: e
+            for e in add_entities.call_args.args[0]
+            if isinstance(e, LandbookTelemetrySensor)
+        }
+        units = {
+            code: (s._attr_native_unit_of_measurement, s._attr_device_class)
+            for code, s in sensors.items()
+        }
+        assert units == {
+            "battery_level": ("%", "battery"),
+            "humidity": ("%", None),
+            "output_power": ("W", "power"),
+            "remain_time": ("min", "duration"),
+            "battery_temp": ("°C", "temperature"),
+            "energy": ("kWh", None),  # no device class: it'd need a total state class
+            "cycles": (None, None),
+        }
+        assert sensors["remain_time"]._attr_name == "Test Fan Remaining Time"
+
+    @pytest.mark.asyncio
+    async def test_overrides_win_over_tsl_and_add_missing_codes(self):
+        hass = MagicMock()
+        data = _make_data()
+        data["sensor_props"] = [
+            {
+                "code": "remain_time",
+                "name": "Remain",
+                "dataType": "INT",
+                "specs": {"unit": "min"},
+            },
+            {
+                "code": "solar_input",
+                "name": "Solar Input",
+                "dataType": "INT",
+                "specs": {"unit": "W"},
+            },
+        ]
+        hass.data = {"landbook": {"test_entry": data}}
+        add_entities = MagicMock()
+
+        await async_setup_sensor_entry(
+            hass, _make_entry(data={"product_key": "p11tiQ"}), add_entities
+        )
+
+        sensors = {
+            e._code: e
+            for e in add_entities.call_args.args[0]
+            if isinstance(e, LandbookTelemetrySensor)
+        }
+        # 7 overrides (created even though the TSL lists only one) + 1 TSL-only
+        assert len(sensors) == 8
+        assert sensors["remain_time"]._attr_native_unit_of_measurement == "s"
+        assert sensors["remain_time"]._attr_name == "Test Fan Remaining Runtime"
+        assert sensors["solar_input"]._attr_device_class == "power"
+
+    @pytest.mark.asyncio
     async def test_setup_skips_telemetry_for_non_power_station(self):
         hass = MagicMock()
         data = _make_data()
