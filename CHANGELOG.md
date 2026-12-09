@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.1](https://github.com/zackwag/landbook-ha/compare/v2.6.0...v2.6.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* support the ECO-WORTHY PPS2400 power station ([#111](https://github.com/zackwag/landbook-ha/issues/111)) ([5716c86](https://github.com/zackwag/landbook-ha/commit/5716c86a1628ad0620dadf45b0d500477b9bbf0b))
+
 ## [2.6.0](https://github.com/zackwag/landbook-ha/compare/v2.5.0...v2.6.0) (2026-12-08)
 
 
