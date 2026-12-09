@@ -70,6 +70,8 @@ DEFAULT_PLATFORMS = _ALL_PLATFORMS
 PRODUCT_PLATFORMS: dict[str, frozenset[str]] = {
     "p11vkW": _ALL_PLATFORMS,  # OmniBreeze Tower Fan
     "p11tiQ": frozenset({"sensor"}),  # IEETek SP5000 Power Station
+    # ECO-WORTHY PPS2400 (rebranded Allwei). No fan, so its outputs are switches.
+    "p11uvc": frozenset({"light", "number", "select", "sensor", "switch"}),
 }
 
 # Products not in PRODUCT_PLATFORMS raise a Repairs issue linking here, with
@@ -94,6 +96,11 @@ SENSOR_OVERRIDES: dict[str, dict[str, dict]] = {
             "device_class": "duration",
         },
         "remain_time": {"name": "Remaining Runtime", "unit": "s", "device_class": "duration"},
+    },
+    # ECO-WORTHY PPS2400 (#100): `temp` is the app's C-to-H gauge position, not
+    # degrees, despite the TSL's ℃ (it reads 1 in a ~15 °C room).
+    "p11uvc": {
+        "temp": {"name": "Battery Temperature Level", "unit": None, "device_class": None},
     },
 }
 

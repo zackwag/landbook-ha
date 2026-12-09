@@ -32,12 +32,28 @@ Which entities appear depends on the device type. Additional entities are create
 | Remaining Charging Time | `sensor` | Time until full charge |
 | Remaining Runtime | `sensor` | Estimated time until empty |
 
+### Portable Power Station (ECO-WORTHY PPS2400)
+
+| Entity | Type | Description |
+|--------|------|-------------|
+| AC on/off, DC on/off, USB on/off | `switch` | Output ports |
+| ATS on/off, Super Power on/off | `switch` | Transfer switch and Super Power mode |
+| AC charging mode | `select` | N-, Q- or S-Charging |
+| LED light, Monitor brightness | `select` | Flashlight level and screen brightness |
+| Device standby time, DC standby time, Screen off time | `number` | Timeouts (min) |
+| Breathing light on/off | `light` | Status light |
+| Battery power, input and output power, remaining times | `sensor` | Telemetry from the TSL |
+| Battery Temperature Level | `sensor` | The app's C-to-H gauge position, not degrees |
+
+ECO mode isn't supported yet.
+
 ## Tested Devices
 
 | Device | Model |
 |--------|-------|
 | OmniBreeze Tower Fan with Internal Oscillation and Wi-Fi | DC2313R |
 | IEETek Portable Power Station | SP5000 |
+| ECO-WORTHY Portable Power Station (rebranded Allwei) | PPS2400 |
 
 Other Landbook devices may work but have not been verified. Unrecognized devices are still set up, with generic entities, and Home Assistant shows a Repairs notice linking to a prefilled report. To get yours supported properly, open a [New device support](https://github.com/zackwag/landbook-ha/issues/new?template=new_device.yml) issue and attach its diagnostics file.
 

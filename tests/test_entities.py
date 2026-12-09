@@ -357,6 +357,32 @@ class TestTelemetrySensor:
         assert sensors["solar_input"]._attr_device_class == "power"
 
     @pytest.mark.asyncio
+    async def test_pps2400_temp_is_a_unitless_level(self):
+        hass = MagicMock()
+        data = _make_data()
+        data["sensor_props"] = [
+            {
+                "code": "temp",
+                "name": "Battery temperature",
+                "dataType": "INT",
+                "specs": {"unit": "℃"},
+            }
+        ]
+        hass.data = {"landbook": {"test_entry": data}}
+        add_entities = MagicMock()
+
+        await async_setup_sensor_entry(
+            hass, _make_entry(data={"product_key": "p11uvc"}), add_entities
+        )
+
+        (sensor,) = [
+            e for e in add_entities.call_args.args[0] if isinstance(e, LandbookTelemetrySensor)
+        ]
+        assert sensor._attr_name == "Test Fan Battery Temperature Level"
+        assert sensor._attr_native_unit_of_measurement is None
+        assert sensor._attr_device_class is None
+
+    @pytest.mark.asyncio
     async def test_setup_skips_telemetry_for_non_power_station(self):
         hass = MagicMock()
         data = _make_data()
