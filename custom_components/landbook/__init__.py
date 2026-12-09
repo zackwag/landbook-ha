@@ -192,10 +192,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     properties = [p for p in all_props if "W" in p.get("subType", "")]
     readonly_props = [p for p in all_props if "W" not in p.get("subType", "")]
 
-    power_prop = _find_power_prop(properties)
-    speed_prop = _find_speed_prop(properties, power_prop)
-    mode_prop = _find_mode_prop(properties, power_prop, speed_prop)
-    oscillation_prop = _find_oscillation_prop(properties, power_prop, speed_prop, mode_prop)
+    platforms = PRODUCT_PLATFORMS.get(pk, DEFAULT_PLATFORMS)
+    if "fan" in platforms:
+        power_prop = _find_power_prop(properties)
+        speed_prop = _find_speed_prop(properties, power_prop)
+        mode_prop = _find_mode_prop(properties, power_prop, speed_prop)
+        oscillation_prop = _find_oscillation_prop(properties, power_prop, speed_prop, mode_prop)
+    else:
+        # No fan entity: these stay plain controls, and nothing is gated on power.
+        power_prop = speed_prop = mode_prop = oscillation_prop = None
 
     claimed = {id(p) for p in [power_prop, speed_prop, mode_prop, oscillation_prop] if p}
     light_props = _find_light_props(properties, claimed)
@@ -587,7 +592,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _setup_signal_polling(hass, entry, bearer_token, pk, dk, region)
 
     _async_update_unverified_device_issue(hass, entry, pk)
-    platforms = PRODUCT_PLATFORMS.get(pk, DEFAULT_PLATFORMS)
     domain_data[entry.entry_id]["platforms"] = platforms
     await hass.config_entries.async_forward_entry_setups(entry, platforms)
 
