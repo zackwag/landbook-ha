@@ -109,7 +109,8 @@ MQTT_WATCHDOG_STALE_INTERVAL = 300  # zero-inbound-MQTT time before forcing reco
 
 # Recent device messages kept per entry for diagnostics, so a new-device or
 # "unavailable" report shows what the device actually sends and when.
-MESSAGE_LOG_SIZE = 200  # ~22 min of a p11vkW, which bursts 16 messages every ~105 s
+# ~24 min of a p11uvc (~25 messages/min); ~65 min of a p11vkW (16 every ~105 s)
+MESSAGE_LOG_SIZE = 600
 MESSAGE_LOG_CLOUD_TOPICS = frozenset({"bus_", "onl_", "ack_"})  # never loc_/inf_
 
 # Access tokens are issued with a 2-hour TTL (JWT exp - iat). Refresh well
