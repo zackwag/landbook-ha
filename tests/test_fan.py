@@ -126,6 +126,12 @@ def _ensure_turn_on_off():
         FanEntityFeature.TURN_OFF = FanEntityFeature(32)
 
 
+def test_fan_takes_the_device_name():
+    fan, _ = _make_fan()
+    assert fan.has_entity_name
+    assert fan.name is None
+
+
 class TestSupportedFeatures:
     def test_speed_and_preset_and_oscillation(self):
         _ensure_turn_on_off()

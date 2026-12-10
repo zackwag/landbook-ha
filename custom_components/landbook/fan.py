@@ -30,6 +30,7 @@ class LandbookFan(FanEntity):
     """Represents the Landbook fan device."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, data: dict) -> None:
         self._hass = hass
@@ -44,7 +45,7 @@ class LandbookFan(FanEntity):
         product_name: str = entry.data.get(CONF_PRODUCT_NAME, "")
         fw_version: str | None = entry.data.get(CONF_FW_VERSION)
         self._attr_unique_id = f"{entry.entry_id}_fan"
-        self._attr_name = device_name
+        self._attr_name = None  # the fan is the device itself
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=device_name,
