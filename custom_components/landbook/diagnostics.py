@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import fields, is_dataclass
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -54,7 +55,13 @@ def _scrub(value: Any, secrets: set[str]) -> Any:
 
     Key-based redaction can't catch a device key embedded in a topic or an
     id string, or under a key nobody has seen yet in a device's payloads.
+    Also turns local STRUCT values (nested TTLVField dataclasses) and bytes
+    into plain JSON, so they're readable and scrubbed instead of repr'd.
     """
+    if is_dataclass(value) and not isinstance(value, type):
+        value = {f.name: getattr(value, f.name) for f in fields(value)}
+    if isinstance(value, (bytes, bytearray)):
+        return value.hex()
     if isinstance(value, dict):
         return {k: _scrub(v, secrets) for k, v in value.items()}
     if isinstance(value, list):
