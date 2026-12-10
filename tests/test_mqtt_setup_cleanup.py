@@ -1,6 +1,8 @@
 """Failed or cancelled setup must dispose of its unpublished MQTT client."""
 
 import asyncio
+import socket
+import ssl
 import threading
 
 import pytest
@@ -14,20 +16,49 @@ from .conftest import make_config_entry, make_hass, register_entry
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "error", [ConnectionError("refused"), OSError("network"), ValueError("setup")]
+    ("error", "expected"),
+    [
+        (ConnectionError("refused"), ConfigEntryNotReady),
+        (socket.gaierror(socket.EAI_AGAIN, "temporary DNS failure"), ConfigEntryNotReady),
+        (TimeoutError("broker timed out"), ConfigEntryNotReady),
+        (ssl.SSLCertVerificationError("certificate rejected"), ssl.SSLCertVerificationError),
+        (OSError("unexpected OS error"), OSError),
+        (ValueError("setup"), ValueError),
+    ],
 )
-async def test_failed_connect_disposes_unpublished_client(mock_landbook_api, error):
+async def test_failed_connect_disposes_unpublished_client(mock_landbook_api, error, expected):
     hass = make_hass()
-    entry = make_config_entry(hass)
+    entry = make_config_entry(hass, uid="u1")
     register_entry(hass, entry)
     mock_landbook_api.mqtt.connect.side_effect = error
-    expected = ConfigEntryNotReady if isinstance(error, ConnectionError) else type(error)
 
-    with pytest.raises(expected):
+    with pytest.raises(expected) as exc_info:
         await async_setup_entry(hass, entry)
 
+    if expected is ConfigEntryNotReady:
+        assert exc_info.value.__cause__ is error
+    else:
+        assert exc_info.value is error
     mock_landbook_api.mqtt.disconnect.assert_called_once()
     assert "u1" not in hass.data[DOMAIN].get("_accounts", {})
+
+
+@pytest.mark.asyncio
+async def test_setup_succeeds_on_retry_after_dns_recovers(mock_landbook_api):
+    hass = make_hass()
+    entry = make_config_entry(hass, uid="u1")
+    register_entry(hass, entry)
+    mock_landbook_api.mqtt.connect.side_effect = [
+        socket.gaierror(socket.EAI_AGAIN, "temporary DNS failure"),
+        None,
+    ]
+
+    with pytest.raises(ConfigEntryNotReady):
+        await async_setup_entry(hass, entry)
+
+    assert await async_setup_entry(hass, entry)
+    mock_landbook_api.mqtt.disconnect.assert_called_once()
+    hass.config_entries.async_forward_entry_setups.assert_awaited_once()
 
 
 @pytest.mark.asyncio

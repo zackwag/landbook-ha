@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import socket
 import threading
 import time
 import urllib.parse
@@ -308,7 +309,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 cleanup_task = hass.async_create_task(_cleanup_cancelled_connect())
                 await asyncio.shield(cleanup_task)
                 raise
-            except ConnectionError as exc:
+            except (ConnectionError, TimeoutError, socket.gaierror) as exc:
                 await hass.async_add_executor_job(mqtt_client.disconnect)
                 if domain_data.get(reauth_fired_key):
                     raise ConfigEntryAuthFailed(
