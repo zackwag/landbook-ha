@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from landbook_api import LandbookAPIError
+from landbook_api.local_protocol import TTLVField
 
 from custom_components.landbook.const import DOMAIN
 from custom_components.landbook.diagnostics import (
@@ -234,3 +235,25 @@ async def test_local_status_when_connected(hass_with_entry):
         "codes": ["switch", "temperature"],
         "stall_streak": 2,
     }
+
+
+@pytest.mark.asyncio
+async def test_struct_values_become_plain_json(hass_with_entry):
+    hass, entry = hass_with_entry
+    # A local STRUCT push, like the PPS2400's ECO_mode_set (#100)
+    eco = [TTLVField(1, 0, False), TTLVField(2, 2, 5), TTLVField(3, 3, "sn-dk1")]
+    entry_data = hass.data[DOMAIN]["diag_entry"]
+    entry_data["state"]["ECO_mode_set"] = eco
+    entry_data["message_log"].append(
+        {"source": "local", "fields": [{"id": 34, "code": "ECO_mode_set", "value": eco}]}
+    )
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    expected = [
+        {"id": 1, "type": 0, "value": False},
+        {"id": 2, "type": 2, "value": 5},
+        {"id": 3, "type": 3, "value": "sn-**REDACTED**"},
+    ]
+    assert result["current_state"]["ECO_mode_set"] == expected
+    assert result["message_log"][1]["fields"][0]["value"] == expected
+    json.dumps(result)
