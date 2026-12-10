@@ -318,7 +318,7 @@ class TestTelemetrySensor:
             "energy": ("kWh", None),  # no device class: it'd need a total state class
             "cycles": (None, None),
         }
-        assert sensors["remain_time"]._attr_name == "Test Fan Remaining Time"
+        assert sensors["remain_time"]._attr_name == "Remaining Time"
 
     @pytest.mark.asyncio
     async def test_overrides_win_over_tsl_and_add_missing_codes(self):
@@ -353,7 +353,7 @@ class TestTelemetrySensor:
         # 7 overrides (created even though the TSL lists only one) + 1 TSL-only
         assert len(sensors) == 8
         assert sensors["remain_time"]._attr_native_unit_of_measurement == "s"
-        assert sensors["remain_time"]._attr_name == "Test Fan Remaining Runtime"
+        assert sensors["remain_time"]._attr_name == "Remaining Runtime"
         assert sensors["solar_input"]._attr_device_class == "power"
 
     @pytest.mark.asyncio
@@ -378,7 +378,8 @@ class TestTelemetrySensor:
         (sensor,) = [
             e for e in add_entities.call_args.args[0] if isinstance(e, LandbookTelemetrySensor)
         ]
-        assert sensor._attr_name == "Test Fan Battery Temperature Level"
+        assert sensor._attr_name == "Battery Temperature Level"
+        assert sensor.has_entity_name  # HA prefixes the device's current name
         assert sensor._attr_native_unit_of_measurement is None
         assert sensor._attr_device_class is None
 

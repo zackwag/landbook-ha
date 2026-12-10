@@ -101,6 +101,7 @@ class LandbookTemperatureSensor(SensorEntity):
     """Temperature sensor sourced from bus_ MQTT reports."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
     _attr_device_class = SensorDeviceClass.TEMPERATURE
     _attr_state_class = SensorStateClass.MEASUREMENT
 
@@ -121,7 +122,7 @@ class LandbookTemperatureSensor(SensorEntity):
         product_name: str = entry.data.get(CONF_PRODUCT_NAME, "")
         fw_version: str | None = entry.data.get(CONF_FW_VERSION)
         self._attr_unique_id = f"{entry.entry_id}_{self._code}"
-        self._attr_name = f"{device_name} Temperature"
+        self._attr_name = "Temperature"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=device_name,
@@ -184,6 +185,7 @@ class LandbookSignalSensor(SensorEntity):
     """Wi-Fi signal strength sensor, polled from the REST API."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
     _attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = SIGNAL_STRENGTH_DECIBELS_MILLIWATT
@@ -199,7 +201,7 @@ class LandbookSignalSensor(SensorEntity):
         product_name: str = entry.data.get(CONF_PRODUCT_NAME, "")
         fw_version: str | None = entry.data.get(CONF_FW_VERSION)
         self._attr_unique_id = f"{entry.entry_id}_signal_strength"
-        self._attr_name = f"{device_name} Signal Strength"
+        self._attr_name = "Signal Strength"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=device_name,
@@ -239,6 +241,7 @@ class LandbookTelemetrySensor(SensorEntity):
     """Sensor for a read-only numeric TSL property (telemetry)."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
     _attr_state_class = SensorStateClass.MEASUREMENT
 
     def __init__(
@@ -252,7 +255,7 @@ class LandbookTelemetrySensor(SensorEntity):
         self._data = data
         self._code = code
         self._attr_unique_id = f"{entry.entry_id}_{code}"
-        self._attr_name = f"{entry.data[CONF_DEVICE_NAME]} {config['name']}"
+        self._attr_name = config["name"]
         self._attr_native_unit_of_measurement = config["unit"]
         self._attr_device_class = config["device_class"]
         self._attr_native_value: float | None = None

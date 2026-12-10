@@ -37,6 +37,7 @@ class LandbookLight(LightEntity):
     """A light entity for a display/backlight BOOL TSL property."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
     _attr_color_mode = ColorMode.ONOFF
     _attr_supported_color_modes: ClassVar = {ColorMode.ONOFF}
 
@@ -60,7 +61,7 @@ class LandbookLight(LightEntity):
         tsl_name: str = prop.get("name", self._code)
         display_name = DISPLAY_NAME_OVERRIDES.get(tsl_name.lower(), tsl_name)
         self._attr_unique_id = f"{entry.entry_id}_{self._code}"
-        self._attr_name = f"{device_name} {display_name}"
+        self._attr_name = display_name
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=device_name,

@@ -52,6 +52,7 @@ class LandbookCountdown(SelectEntity):
     """Select entity for the countdown timer."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
     _attr_icon = "mdi:timer-outline"
 
     def __init__(
@@ -77,7 +78,7 @@ class LandbookCountdown(SelectEntity):
         product_name: str = entry.data.get(CONF_PRODUCT_NAME, "")
         fw_version: str | None = entry.data.get(CONF_FW_VERSION)
         self._attr_unique_id = f"{entry.entry_id}_{self._code}"
-        self._attr_name = f"{device_name} Countdown"
+        self._attr_name = "Countdown"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=device_name,
@@ -139,6 +140,7 @@ class LandbookSelect(SelectEntity):
     """A select entity for an ENUM TSL property."""
 
     _attr_should_poll = False
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -166,7 +168,7 @@ class LandbookSelect(SelectEntity):
         display_name = DISPLAY_NAME_OVERRIDES.get(tsl_name.lower(), tsl_name)
 
         self._attr_unique_id = f"{entry.entry_id}_{self._code}"
-        self._attr_name = f"{device_name} {display_name}"
+        self._attr_name = display_name
         fw_version: str | None = entry.data.get(CONF_FW_VERSION)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
