@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.6.2](https://github.com/zackwag/landbook-ha/compare/v2.6.1...v2.6.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **diagnostics:** keep 600 device messages so fast reporters cover ~20 minutes ([#114](https://github.com/zackwag/landbook-ha/issues/114)) ([b3ad020](https://github.com/zackwag/landbook-ha/commit/b3ad0205b24493466742792fe276d58ed91d1141))
+* **diagnostics:** show local struct values as plain JSON ([#115](https://github.com/zackwag/landbook-ha/issues/115)) ([9f65034](https://github.com/zackwag/landbook-ha/commit/9f65034efff6c4f01fd408be3195d16b06e27777))
+* entity names follow the device's name in Home Assistant ([#116](https://github.com/zackwag/landbook-ha/issues/116)) ([21c7bdb](https://github.com/zackwag/landbook-ha/commit/21c7bdb27205c7976f56fb2ae0b4172bc5f21165))
+
 ## [2.6.1](https://github.com/zackwag/landbook-ha/compare/v2.6.0...v2.6.1) (2026-12-09)
 
 
