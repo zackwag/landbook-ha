@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.3](https://github.com/zackwag/landbook-ha/compare/v2.6.2...v2.6.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* stop the MQTT watchdog churning while every device is offline ([#105](https://github.com/zackwag/landbook-ha/issues/105)) ([2a09c5b](https://github.com/zackwag/landbook-ha/commit/2a09c5b81a3527340689cacb2665305a39428ade))
+
 ## [2.6.2](https://github.com/zackwag/landbook-ha/compare/v2.6.1...v2.6.2) (2026-12-10)
 
 
