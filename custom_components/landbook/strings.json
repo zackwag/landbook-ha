@@ -45,7 +45,7 @@
         "data_description": {
           "temperature_unit": "The device always reports temperature in °F. Selecting °C converts the value for display.",
           "signal_strength_enabled": "Adds a Wi-Fi signal strength sensor (dBm). Requires a REST API call every 5 minutes — enable only if you need it.",
-          "mqtt_watchdog_enabled": "If no MQTT message arrives for 5 minutes, force a reconnect. Fixes silent connection drops that the broker never reports."
+          "mqtt_watchdog_enabled": "If no MQTT message arrives for 5 minutes (30 minutes while every device is offline), force a reconnect. Fixes silent connection drops that the broker never reports."
         }
       }
     }

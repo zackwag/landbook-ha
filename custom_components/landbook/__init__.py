@@ -65,6 +65,7 @@ from .const import (
     MESSAGE_LOG_CLOUD_TOPICS,
     MESSAGE_LOG_SIZE,
     MQTT_WATCHDOG_CHECK_INTERVAL,
+    MQTT_WATCHDOG_OFFLINE_STALE_INTERVAL,
     MQTT_WATCHDOG_STALE_INTERVAL,
     NEW_DEVICE_ISSUE_URL,
     NUMERIC_DATA_TYPES,
@@ -337,6 +338,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         return True
                 return False
 
+            def _account_has_online_device() -> bool:
+                # An entry still setting up has no data yet: count it as online.
+                return any(
+                    domain_data.get(eid, {}).get("online", True)
+                    for eid in list(accounts.get(uid, {}).get("entries", set()))
+                )
+
             async def _mqtt_watchdog(_now: object = None) -> None:
                 try:
                     if not _account_watchdog_enabled():
@@ -350,11 +358,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     last = acct.get("last_activity") if acct else None
                     if last is None:
                         return
-                    if time.monotonic() - last > MQTT_WATCHDOG_STALE_INTERVAL:
+                    stale_after = (
+                        MQTT_WATCHDOG_STALE_INTERVAL
+                        if _account_has_online_device()
+                        else MQTT_WATCHDOG_OFFLINE_STALE_INTERVAL
+                    )
+                    if time.monotonic() - last > stale_after:
                         _LOGGER.warning(
                             "Landbook: no MQTT message for account %s in %.0fs — forcing reconnect",
                             uid,
-                            MQTT_WATCHDOG_STALE_INTERVAL,
+                            stale_after,
                         )
                         await hass.async_add_executor_job(mqtt_client.reconnect)
                         if accounts.get(uid):

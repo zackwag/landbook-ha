@@ -631,3 +631,43 @@ class TestWatchdogReauthGuard:
         await watchdog()
 
         assert mock_landbook_api.mqtt.reconnect.called is not reauth_pending
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("online", "silent_for", "reconnects"),
+        [
+            (True, "online", True),
+            (False, "online", False),
+            (False, "offline", True),
+        ],
+    )
+    async def test_offline_devices_lengthen_stale_interval(
+        self, mock_landbook_api, online, silent_for, reconnects
+    ):
+        """An offline device sends nothing, so the normal interval would force
+        a reconnect every 5.5 min forever. It still reconnects eventually: a
+        link that died silently would never deliver the onl_ bringing the
+        device back."""
+        import time
+
+        from custom_components.landbook.const import (
+            DOMAIN,
+            MQTT_WATCHDOG_OFFLINE_STALE_INTERVAL,
+            MQTT_WATCHDOG_STALE_INTERVAL,
+        )
+
+        hass = make_hass()
+        entry = make_config_entry(hass, entry_id="watchdog", uid="u1")
+        register_entry(hass, entry)
+        watchdog = await self._setup_and_get_watchdog(hass, entry)
+
+        interval = {
+            "online": MQTT_WATCHDOG_STALE_INTERVAL,
+            "offline": MQTT_WATCHDOG_OFFLINE_STALE_INTERVAL,
+        }[silent_for]
+        hass.data[DOMAIN]["_accounts"]["u1"]["last_activity"] = time.monotonic() - interval - 1
+        hass.data[DOMAIN]["watchdog"]["online"] = online
+
+        await watchdog()
+
+        assert mock_landbook_api.mqtt.reconnect.called is reconnects

@@ -106,6 +106,11 @@ SENSOR_OVERRIDES: dict[str, dict[str, dict]] = {
 
 MQTT_WATCHDOG_CHECK_INTERVAL = 30  # seconds between dead-link checks
 MQTT_WATCHDOG_STALE_INTERVAL = 300  # zero-inbound-MQTT time before forcing reconnect
+# Same, while every device on the account is offline: silence is expected
+# then, so reconnecting every 5.5 min just churns. Not skipped outright: a
+# link that dies silently while devices are offline would never deliver
+# the onl_ that brings them back.
+MQTT_WATCHDOG_OFFLINE_STALE_INTERVAL = 1800
 
 # Recent device messages kept per entry for diagnostics, so a new-device or
 # "unavailable" report shows what the device actually sends and when.
